@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, Download, FileSpreadsheet, UsersRound } from 'lucide-react';
+import { Building2, CalendarDays, CheckCircle2, Download, FileSpreadsheet, UsersRound } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { Panel, ProgressBar, SectionTitle, Select, StatusBadge, Td, Th } from '../../components/shared/ui';
+import { FilterActions, FilterBar, FilterSelect, Panel, ProgressBar, SectionTitle, StatusBadge, Td, Th } from '../../components/shared/ui';
 import { attendanceLabel, dateWithOffset, formatDate, formatTime, localDate, num } from '../../lib/utils';
 
 export function AttendanceSummary() {
@@ -25,12 +25,13 @@ export function AttendanceSummary() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="Resumen de asistencia" subtitle="Turnos programados vs. marcaciones reales · insumo para RR.HH." action={
-        <div className="flex gap-2">
-          <Select value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.name }))} />
-          <Select value={date} onChange={setDate} options={[{ value: localDate(), label: 'Hoy' }, { value: dateWithOffset(-1), label: 'Ayer' }, { value: dateWithOffset(-2), label: 'Hace 2 días' }]} />
-        </div>
-      } />
+      <SectionTitle title="Resumen de asistencia" subtitle="Turnos programados vs. marcaciones reales · insumo para RR.HH." />
+
+      <FilterBar>
+        <FilterSelect label="Sede" icon={Building2} value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.name }))} />
+        <FilterSelect label="Fecha" icon={CalendarDays} value={date} onChange={setDate} options={[{ value: localDate(), label: 'Hoy' }, { value: dateWithOffset(-1), label: 'Ayer' }, { value: dateWithOffset(-2), label: 'Hace 2 días' }]} />
+        <FilterActions active={siteId !== 's-hospital-quito' || date !== localDate()} count={dayShifts.length} label="turnos" onClear={() => { setSiteId('s-hospital-quito'); setDate(localDate()); }} />
+      </FilterBar>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Turnos programados" value={num(dayShifts.length)} icon={UsersRound} tone="blue" hint={formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })} />

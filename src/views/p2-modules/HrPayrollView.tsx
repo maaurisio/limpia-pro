@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Calculator, RefreshCw, UsersRound } from 'lucide-react';
+import { Building2, Calculator, RefreshCw, UsersRound } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { ConceptBadge } from '../../components/shared/StatusBadge';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { Panel, SectionTitle, Select, StatusBadge, Td, Th } from '../../components/shared/ui';
+import { FilterActions, FilterBar, FilterSelect, Panel, SectionTitle, StatusBadge, Td, Th } from '../../components/shared/ui';
 import { money, num } from '../../lib/utils';
 
 export function HrPayrollView() {
@@ -37,10 +37,11 @@ export function HrPayrollView() {
         <button type="button" onClick={() => { setReconciled(true); window.setTimeout(() => setReconciled(false), 3500); }} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">Conciliar asistencia</button>
       }>
         {reconciled && <div className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">✓ Conciliación simulada completada: {num(attendance.filter((a) => a.clockIn).length)} marcaciones vinculadas a turnos.</div>}
-        <div className="flex flex-wrap gap-2">
-          <Select value={siteFilter} onChange={setSiteFilter} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sites.map((s) => ({ value: s.id, label: s.name }))]} />
-          <Select value={roleFilter} onChange={setRoleFilter} options={[{ value: 'todos', label: 'Todos los cargos' }, { value: 'auxiliar', label: 'Auxiliares' }, { value: 'supervisor', label: 'Supervisores' }, { value: 'jefe', label: 'Jefatura' }, { value: 'vendedor', label: 'Vendedores' }]} />
-        </div>
+        <FilterBar>
+          <FilterSelect label="Sede" icon={Building2} value={siteFilter} onChange={setSiteFilter} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sites.map((s) => ({ value: s.id, label: s.name }))]} />
+          <FilterSelect label="Cargo" icon={UsersRound} value={roleFilter} onChange={setRoleFilter} options={[{ value: 'todos', label: 'Todos los cargos' }, { value: 'auxiliar', label: 'Auxiliares' }, { value: 'supervisor', label: 'Supervisores' }, { value: 'jefe', label: 'Jefatura' }, { value: 'vendedor', label: 'Vendedores' }]} />
+          <FilterActions active={siteFilter !== 'todos' || roleFilter !== 'todos'} count={rows.length} label="personas" onClear={() => { setSiteFilter('todos'); setRoleFilter('todos'); }} />
+        </FilterBar>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[860px] border-collapse">
             <thead><tr><Th>Empleado</Th><Th>Cargo</Th><Th>Sede</Th><Th right>Días marcados</Th><Th right>Tarifa diaria</Th><Th right>Nómina preliminar</Th></tr></thead>

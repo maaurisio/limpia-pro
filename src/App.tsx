@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { TopDemoBar } from './components/layout/TopDemoBar';
 import { DesktopShell } from './components/layout/DesktopShell';
 import { MobileFrame } from './components/layout/MobileFrame';
@@ -15,6 +15,9 @@ import { AuxiliarMobileApp } from './views/mobile-aux/AuxiliarMobileApp';
 import { ClientPortalApp } from './views/client-portal/ClientPortalApp';
 import { TicketsDeskView } from './views/tickets/TicketsDeskView';
 import { CrmPipelineView } from './views/crm/CrmPipelineView';
+import { CrmDirectoryView } from './views/crm/CrmDirectoryView';
+import { CrmProformasView } from './views/crm/CrmProformasView';
+import { CrmDashboardView } from './views/crm/CrmDashboardView';
 import { AutomationTimeline } from './views/crm/AutomationTimeline';
 import { HrPayrollView } from './views/p2-modules/HrPayrollView';
 import { InventoryProcurementView } from './views/p2-modules/InventoryProcurementView';
@@ -24,23 +27,22 @@ const DEFAULT_VIEW: Record<Exclude<Role, 'auxiliar' | 'cliente'>, ViewKey> = {
   gerencia: 'dashboard',
   operaciones: 'ops',
   supervisor: 'supervisor',
-  comercial: 'crm',
+  comercial: 'directory',
   p2: 'hr',
 };
 
 export default function App() {
-  const { role, resetToken } = useDemo();
-  const [view, setView] = useState<ViewKey>('dashboard');
+  const { role, resetToken, view, setView } = useDemo();
 
   useEffect(() => {
     if (resetToken > 0) setView('dashboard');
-  }, [resetToken]);
+  }, [resetToken, setView]);
 
   useEffect(() => {
     if (role === 'auxiliar' || role === 'cliente') return;
     const allowed = NAV[role].map((item) => item.key);
-    setView((current) => (allowed.includes(current) ? current : DEFAULT_VIEW[role]));
-  }, [role]);
+    if (!allowed.includes(view)) setView(DEFAULT_VIEW[role]);
+  }, [role, view, setView]);
 
   const renderView = () => {
     switch (view) {
@@ -51,7 +53,10 @@ export default function App() {
       case 'supervisor': return <SupervisorDashboard />;
       case 'attendance': return <AttendanceSummary />;
       case 'tickets': return <TicketsDeskView />;
+      case 'directory': return <CrmDirectoryView />;
       case 'crm': return <CrmPipelineView />;
+      case 'proformas': return <CrmProformasView />;
+      case 'crm-dashboard': return <CrmDashboardView />;
       case 'automation': return <AutomationTimeline />;
       case 'hr': return <HrPayrollView />;
       case 'inventory': return <InventoryProcurementView />;

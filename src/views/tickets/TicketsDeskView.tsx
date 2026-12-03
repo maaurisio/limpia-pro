@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Camera, CheckCircle2, ClipboardList, Clock3, MapPin, Send, UserRound } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { EmptyState, Panel, PhotoThumb, SectionTitle, Select, StatusBadge } from '../../components/shared/ui';
+import { EmptyState, FilterActions, FilterBar, FilterSelect, Panel, PhotoThumb, SectionTitle, Select, StatusBadge } from '../../components/shared/ui';
 import { elapsed, formatDateTime, num } from '../../lib/utils';
 
 export function TicketsDeskView() {
@@ -27,6 +27,11 @@ export function TicketsDeskView() {
     <div className="space-y-6">
       <SectionTitle title="Mesa de novedades" subtitle="Recepción del portal del cliente, asignación, evidencia y cierre" action={<StatusBadge status="p1" />} />
 
+      <FilterBar>
+        <FilterSelect label="Estado" icon={ClipboardList} value={status} onChange={setStatus} options={[{ value: 'todos', label: 'Todos los estados' }, { value: 'abierto', label: 'Abiertos' }, { value: 'asignado', label: 'Asignados' }, { value: 'resuelto', label: 'Resueltos' }, { value: 'cerrado', label: 'Cerrados' }]} />
+        <FilterActions active={status !== 'todos'} count={filtered.length} label="tickets" onClear={() => setStatus('todos')} />
+      </FilterBar>
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Tickets abiertos/asignados" value={num(openCount)} icon={ClipboardList} tone="blue" />
         <KpiCard label="Resueltos y cerrados" value={num(resolvedCount)} icon={CheckCircle2} tone="emerald" />
@@ -35,9 +40,7 @@ export function TicketsDeskView() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <Panel title="Bandeja de tickets" subtitle="Cambie de rol a Cliente y abra uno nuevo para verlo aparecer aquí" action={
-          <Select value={status} onChange={setStatus} options={[{ value: 'todos', label: 'Todos' }, { value: 'abierto', label: 'Abiertos' }, { value: 'asignado', label: 'Asignados' }, { value: 'resuelto', label: 'Resueltos' }, { value: 'cerrado', label: 'Cerrados' }]} />
-        }>
+        <Panel title="Bandeja de tickets" subtitle="Cambie de rol a Cliente y abra uno nuevo para verlo aparecer aquí">
           {filtered.length === 0 ? <EmptyState text="No hay tickets con este estado." /> : (
             <div className="space-y-2">
               {filtered.map((t) => (

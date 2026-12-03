@@ -27,6 +27,20 @@ export interface Client {
   contactName: string;
   contactEmail: string;
   sector: string;
+  phone?: string;
+}
+
+export type ContractDocType = 'Contrato Marco' | 'Anexo de Áreas y Frecuencias' | 'Póliza de Cumplimiento' | 'Adenda';
+
+export interface ContractDocument {
+  id: string;
+  contractId: string;
+  name: string;
+  type: ContractDocType;
+  sizeKb: number;
+  uploadedAt: string;
+  uploadedBy: string;
+  summary: string;
 }
 
 export type ContractStatus = 'activo' | 'por_vencer' | 'finalizado';
@@ -135,6 +149,8 @@ export interface Ticket {
 }
 
 export type LeadStage = 'prospecto' | 'contactado' | 'proforma' | 'negociacion' | 'ganado';
+export type LeadOrigin = 'Referido' | 'Web' | 'WhatsApp' | 'Llamada';
+export type ProformaFrequency = 'diaria' | '3x_semana' | 'semanal' | 'mensual';
 
 export interface SequenceStep {
   key: string;
@@ -149,6 +165,10 @@ export interface Lead {
   contact: string;
   city: City;
   estimatedValue: number;
+  monthlyValue?: number;
+  origin?: LeadOrigin;
+  nextAction?: string;
+  phone?: string;
   stage: LeadStage;
   ownerId: string;
   createdAt: string;
@@ -156,6 +176,24 @@ export interface Lead {
   sequenceStep: number;
   sequenceLog: { at: string; text: string }[];
   contractId?: string;
+}
+
+export interface ProformaQuote {
+  id: string;
+  code: string;
+  leadId: string;
+  createdAt: string;
+  areaM2: number;
+  auxiliaries: number;
+  frequency: ProformaFrequency;
+  supplies: string[];
+  serviceMonthly: number;
+  personnelMonthly: number;
+  suppliesMonthly: number;
+  subtotal: number;
+  iva: number;
+  total: number;
+  status: 'borrador' | 'enviada';
 }
 
 export interface SupplierQuote {
@@ -213,6 +251,8 @@ export interface DemoState {
   checklistTasks: ChecklistTask[];
   tickets: Ticket[];
   leads: Lead[];
+  quotes: ProformaQuote[];
+  documents: ContractDocument[];
   quoteComparisons: QuoteComparison[];
   stockItems: StockItem[];
   financialDocs: FinancialDoc[];

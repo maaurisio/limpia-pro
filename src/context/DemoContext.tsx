@@ -1,14 +1,24 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { initialState } from '../data/mockData';
+import { NAV, type ViewKey } from '../lib/roles';
+import { newProformaQuote } from '../lib/proforma';
 import { localDate, uid } from '../lib/utils';
 import type {
   Attendance,
+  City,
   Client,
   Contract,
+  ContractDocType,
+  ContractDocument,
   DemoState,
   Employee,
+  Lead,
+  LeadOrigin,
+  LeadStage,
+  ProformaFrequency,
   QuoteComparison,
   Role,
+  Shift,
   Site,
   Ticket,
   TicketPriority,
@@ -16,6 +26,8 @@ import type {
 
 const STORAGE_KEY = 'limpiapro-demo-state-v1';
 const ROLE_KEY = 'limpiapro-demo-role-v1';
+const VIEW_KEY = 'limpiapro-demo-view-v1';
+const LEAD_KEY = 'limpiapro-demo-lead-v1';
 
 interface NewTicketInput {
   clientId: string;
@@ -25,9 +37,64 @@ interface NewTicketInput {
   priority: TicketPriority;
 }
 
+export interface NewClientInput {
+  name: string;
+  ruc: string;
+  city: City;
+  sector: string;
+  contactName: string;
+  contactEmail: string;
+  phone: string;
+  siteName: string;
+  areas: { name: string; floor: string }[];
+}
+
+export interface NewContractInput {
+  code: string;
+  clientId: string;
+  siteIds: string[];
+  startDate: string;
+  endDate: string;
+  years: number;
+  monthlyValue: number;
+}
+
+export interface NewDocumentInput {
+  contractId: string;
+  name: string;
+  type: ContractDocType;
+  sizeKb: number;
+  summary: string;
+  uploadedBy: string;
+}
+
+export interface NewShiftInput {
+  date: string;
+  siteId: string;
+  areaId: string;
+  employeeId: string;
+  start: string;
+  end: string;
+}
+
+export interface NewLeadInput {
+  company: string;
+  contact: string;
+  city: City;
+  origin: LeadOrigin;
+  monthlyValue: number;
+  nextAction: string;
+  phone: string;
+  ownerId: string;
+}
+
 interface DemoContextValue extends DemoState {
   role: Role;
   setRole: (role: Role) => void;
+  view: ViewKey;
+  setView: (view: ViewKey) => void;
+  focusedLeadId: string;
+  setFocusedLeadId: (id: string) => void;
   resetDemo: () => void;
   resetToken: number;
   clientById: (id?: string) => Client | undefined;
@@ -45,6 +112,14 @@ interface DemoContextValue extends DemoState {
   assignTicket: (ticketId: string, employeeId: string) => void;
   resolveTicket: (ticketId: string, note: string, withPhoto: boolean) => void;
   closeTicket: (ticketId: string) => void;
+  createClient: (input: NewClientInput) => Client;
+  createContract: (input: NewContractInput) => Contract;
+  addContractDocument: (input: NewDocumentInput) => ContractDocument;
+  createShift: (input: NewShiftInput) => Shift;
+  createLead: (input: NewLeadInput) => Lead;
+  advanceLead: (leadId: string) => void;
+  createProformaQuote: (input: { leadId: string; areaM2: number; auxiliaries: number; frequency: ProformaFrequency; supplies: string[] }) => void;
+  sendProformaQuote: (quoteId: string) => void;
   runSequenceStep: (leadId: string) => void;
   convertLeadToContract: (leadId: string) => void;
   selectSupplier: (quoteId: string, supplierId: string) => void;
@@ -56,14 +131,20 @@ const DemoContext = createContext<DemoContextValue | null>(null);
 const cloneInitial = (): DemoState => JSON.parse(JSON.stringify(initialState)) as DemoState;
 
 function loadState(): DemoState {
+  const base = cloneInitial();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return cloneInitial();
-    const parsed = JSON.parse(raw) as DemoState;
-    if (!parsed.clients?.length || !parsed.shifts?.length || !parsed.tickets) return cloneInitial();
-    return parsed;
+    if (!raw) return base;
+    const parsed = JSON.parse(raw) as Partial<DemoState>;
+    if (!parsed.clients?.length || !parsed.shifts?.length || !parsed.tickets) return base;
+    return {
+      ...base,
+      ...parsed,
+      documents: parsed.documents ?? base.documents,
+      quotes: parsed.quotes ?? base.quotes,
+    } as DemoState;
   } catch {
-    return cloneInitial();
+    return base;
   }
 }
 
@@ -77,12 +158,33 @@ function loadRole(): Role {
   }
 }
 
+function loadView(): ViewKey {
+  try {
+    const raw = localStorage.getItem(VIEW_KEY) as ViewKey | null;
+    const valid = new Set<ViewKey>(Object.values(NAV).flat().map((item) => item.key));
+    return raw && valid.has(raw) ? raw : 'dashboard';
+  } catch {
+    return 'dashboard';
+  }
+}
+
+function loadFocusedLead(): string {
+  try {
+    return localStorage.getItem(LEAD_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 const now = () => new Date().toISOString();
 const today = () => localDate();
+const LEAD_STAGES: LeadStage[] = ['prospecto', 'contactado', 'proforma', 'negociacion', 'ganado'];
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DemoState>(loadState);
   const [role, setRoleState] = useState<Role>(loadRole);
+  const [view, setViewState] = useState<ViewKey>(loadView);
+  const [focusedLeadId, setFocusedLeadIdState] = useState<string>(loadFocusedLead);
   const [resetToken, setResetToken] = useState(0);
 
   useEffect(() => {
@@ -101,15 +203,37 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }
   }, [role]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      /* ignorado */
+    }
+  }, [view]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LEAD_KEY, focusedLeadId);
+    } catch {
+      /* ignorado */
+    }
+  }, [focusedLeadId]);
+
   const setRole = (next: Role) => setRoleState(next);
+  const setView = (next: ViewKey) => setViewState(next);
+  const setFocusedLeadId = (next: string) => setFocusedLeadIdState(next);
 
   const resetDemo = () => {
     setState(cloneInitial());
     setRoleState('gerencia');
+    setViewState('dashboard');
+    setFocusedLeadIdState('');
     setResetToken((n) => n + 1);
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(ROLE_KEY);
+      localStorage.removeItem(VIEW_KEY);
+      localStorage.removeItem(LEAD_KEY);
     } catch {
       /* ignorado */
     }
@@ -276,6 +400,127 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         ),
       }));
 
+    const createClient = (input: NewClientInput): Client => {
+      const id = uid('c');
+      const client: Client = {
+        id,
+        name: input.name.trim(),
+        ruc: input.ruc.trim(),
+        city: input.city,
+        sector: input.sector.trim() || 'Servicios de limpieza',
+        contactName: input.contactName.trim(),
+        contactEmail: input.contactEmail.trim(),
+        phone: input.phone.trim(),
+      };
+      const site: Site = {
+        id: uid('s'),
+        clientId: id,
+        name: input.siteName.trim() || 'Sede principal',
+        address: `Dirección por confirmar · ${input.city}`,
+        city: input.city,
+        areas: input.areas.length
+          ? input.areas.map((a) => ({ id: uid('a'), name: a.name.trim(), floor: a.floor.trim() || 'Planta baja' }))
+          : [{ id: uid('a'), name: 'Áreas generales', floor: 'Planta baja' }],
+      };
+      setState((prev) => ({ ...prev, clients: [...prev.clients, client], sites: [...prev.sites, site] }));
+      return client;
+    };
+
+    const createContract = (input: NewContractInput): Contract => {
+      const slug = input.code.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || uid('ct');
+      const id = state.contracts.some((c) => c.id === slug) ? uid('ct') : slug;
+      const contract: Contract = {
+        id,
+        clientId: input.clientId,
+        siteIds: input.siteIds,
+        startDate: input.startDate,
+        endDate: input.endDate,
+        years: input.years,
+        monthlyValue: input.monthlyValue,
+        status: 'activo',
+        origin: 'Alta manual desde Cartera de clientes',
+      };
+      setState((prev) => ({ ...prev, contracts: [contract, ...prev.contracts] }));
+      return contract;
+    };
+
+    const addContractDocument = (input: NewDocumentInput): ContractDocument => {
+      const doc: ContractDocument = { ...input, id: uid('doc'), uploadedAt: now() };
+      setState((prev) => ({ ...prev, documents: [doc, ...prev.documents] }));
+      return doc;
+    };
+
+    const createShift = (input: NewShiftInput): Shift => {
+      const shift: Shift = { ...input, id: uid('sh'), status: 'programado', history: [] };
+      setState((prev) => ({ ...prev, shifts: [...prev.shifts, shift] }));
+      return shift;
+    };
+
+    const createLead = (input: NewLeadInput): Lead => {
+      const lead: Lead = {
+        id: uid('l'),
+        company: input.company.trim(),
+        contact: input.contact.trim(),
+        city: input.city,
+        monthlyValue: input.monthlyValue,
+        estimatedValue: input.monthlyValue * 12,
+        origin: input.origin,
+        nextAction: input.nextAction.trim() || 'Contacto inicial pendiente',
+        phone: input.phone.trim(),
+        stage: 'prospecto',
+        ownerId: input.ownerId,
+        createdAt: now(),
+        note: 'Prospecto creado desde el directorio comercial (demo).',
+        sequenceStep: 0,
+        sequenceLog: [],
+      };
+      setState((prev) => ({ ...prev, leads: [lead, ...prev.leads] }));
+      setFocusedLeadIdState(lead.id);
+      return lead;
+    };
+
+    const advanceLead = (leadId: string) => {
+      setState((prev) => ({
+        ...prev,
+        leads: prev.leads.map((lead) => {
+          if (lead.id !== leadId) return lead;
+          const idx = LEAD_STAGES.indexOf(lead.stage);
+          const next = LEAD_STAGES[Math.min(idx + 1, LEAD_STAGES.length - 1)];
+          if (next === lead.stage) return lead;
+          return {
+            ...lead,
+            stage: next,
+            note: `Avanzó a ${next} desde el embudo comercial (simulado).`,
+            sequenceLog: [...lead.sequenceLog, { at: now(), text: `Etapa actualizada a ${next}` }],
+          };
+        }),
+      }));
+    };
+
+    const createProformaQuote = (input: { leadId: string; areaM2: number; auxiliaries: number; frequency: ProformaFrequency; supplies: string[] }) => {
+      const quote = newProformaQuote(input);
+      setState((prev) => ({ ...prev, quotes: [quote, ...prev.quotes] }));
+    };
+
+    const sendProformaQuote = (quoteId: string) => {
+      setState((prev) => {
+        const quote = prev.quotes.find((q) => q.id === quoteId);
+        if (!quote) return prev;
+        return {
+          ...prev,
+          quotes: prev.quotes.map((q) => (q.id === quoteId ? { ...q, status: 'enviada' as const } : q)),
+          leads: prev.leads.map((l) => l.id === quote.leadId && LEAD_STAGES.indexOf(l.stage) < LEAD_STAGES.indexOf('proforma')
+            ? {
+                ...l,
+                stage: 'proforma' as const,
+                note: `Proforma ${quote.code} enviada (simulado).`,
+                sequenceLog: [...l.sequenceLog, { at: now(), text: `Proforma ${quote.code} enviada al cliente (simulado)` }],
+              }
+            : l),
+        };
+      });
+    };
+
     const runSequenceStep = (leadId: string) => {
       setState((prev) => ({
         ...prev,
@@ -365,14 +610,16 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
     return {
       ...state,
-      role, setRole, resetDemo, resetToken,
+      role, setRole, view, setView, focusedLeadId, setFocusedLeadId, resetDemo, resetToken,
       clientById, siteById, employeeById, contractById,
       clockIn, clockOut, justifyAttendance,
       completeTask, approveTask, observeTask, reassignShift,
       createTicket, assignTicket, resolveTicket, closeTicket,
+      createClient, createContract, addContractDocument, createShift,
+      createLead, advanceLead, createProformaQuote, sendProformaQuote,
       runSequenceStep, convertLeadToContract, selectSupplier, emitInvoice,
     };
-  }, [state, role, resetToken]);
+  }, [state, role, view, focusedLeadId, resetToken]);
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Package, ShoppingCart } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, ClipboardCheck, Package, ShoppingCart } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { ConceptBadge } from '../../components/shared/StatusBadge';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { Panel, ProgressBar, SectionTitle, Select, StatusBadge, Td, Th } from '../../components/shared/ui';
+import { FilterBar, FilterSelect, Panel, ProgressBar, SectionTitle, StatusBadge, Td, Th } from '../../components/shared/ui';
 import { formatDateTime, money, num } from '../../lib/utils';
 
 export function InventoryProcurementView() {
@@ -31,9 +31,11 @@ export function InventoryProcurementView() {
         <KpiCard label="Órdenes generadas" value={num(quoteComparisons.filter((q) => q.purchaseOrder).length)} icon={ShoppingCart} tone="emerald" />
       </div>
 
-      <Panel title="Stock por sede" subtitle="Comparación contra mínimos definidos" action={
-        <Select value={siteFilter} onChange={setSiteFilter} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sites.map((s) => ({ value: s.id, label: s.name }))]} />
-      }>
+      <FilterBar>
+        <FilterSelect label="Sede" icon={Building2} value={siteFilter} onChange={setSiteFilter} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sites.map((s) => ({ value: s.id, label: s.name }))]} />
+      </FilterBar>
+
+      <Panel title="Stock por sede" subtitle="Comparación contra mínimos definidos">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] border-collapse">
             <thead><tr><Th>Insumo</Th><Th>Sede</Th><Th right>Disponible</Th><Th right>Mínimo</Th><Th right>Costo unitario</Th><Th right>Estado</Th></tr></thead>

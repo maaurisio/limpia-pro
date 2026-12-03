@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, ClipboardCheck, MapPin, ShieldCheck, UsersRound } from 'lucide-react';
+import { AlertCircle, Building2, ClipboardCheck, MapPin, ShieldCheck, UsersRound } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { EmptyState, Panel, ProgressBar, SectionTitle, Select, StatusBadge } from '../../components/shared/ui';
+import { EmptyState, FilterActions, FilterBar, FilterSelect, Panel, ProgressBar, SectionTitle, StatusBadge } from '../../components/shared/ui';
 import { elapsed, formatTime, localDate, num } from '../../lib/utils';
 
 export function OpsControlPanel() {
@@ -27,12 +27,13 @@ export function OpsControlPanel() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="Centro de Operaciones" subtitle="Control del día: cobertura, excepciones y novedades por sede" action={
-        <div className="flex gap-2">
-          <Select value={city} onChange={(v) => { setCity(v); setSiteId('todos'); }} options={[{ value: 'todas', label: 'Todas las ciudades' }, ...[...new Set(sites.map((s) => s.city))].map((c) => ({ value: c, label: c }))]} />
-          <Select value={siteId} onChange={setSiteId} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sites.filter((s) => city === 'todas' || s.city === city).map((s) => ({ value: s.id, label: s.name }))]} />
-        </div>
-      } />
+      <SectionTitle title="Centro de Operaciones" subtitle="Control del día: cobertura, excepciones y novedades por sede" />
+
+      <FilterBar>
+        <FilterSelect label="Ciudad" icon={MapPin} value={city} onChange={(v) => { setCity(v); setSiteId('todos'); }} options={[{ value: 'todas', label: 'Todas las ciudades' }, ...[...new Set(sites.map((s) => s.city))].map((c) => ({ value: c, label: c }))]} />
+        <FilterSelect label="Sede" icon={Building2} value={siteId} onChange={setSiteId} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sites.filter((s) => city === 'todas' || s.city === city).map((s) => ({ value: s.id, label: s.name }))]} />
+        <FilterActions active={city !== 'todas' || siteId !== 'todos'} count={visibleSites.length} label="sedes" onClear={() => { setCity('todas'); setSiteId('todos'); }} />
+      </FilterBar>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Turnos programados hoy" value={num(todayShifts.length)} icon={UsersRound} tone="blue" hint={`${num(marked)} marcaciones registradas`} />

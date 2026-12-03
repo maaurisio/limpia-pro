@@ -3,10 +3,12 @@ import type {
   ChecklistTask,
   Client,
   Contract,
+  ContractDocument,
   DemoState,
   Employee,
   FinancialDoc,
   Lead,
+  ProformaQuote,
   QuoteComparison,
   Shift,
   Site,
@@ -153,7 +155,7 @@ if (mantaShift) {
 const attendance: Attendance[] = [];
 for (const shift of shifts.filter((s) => s.date === today)) {
   const isException = shift.employeeId === 'aux-2' && shift.areaId === 'a-hosp-q1';
-  const isPending = shift.employeeId === 'aux-1' || shift.id.includes('-2-') || shift.id.includes('-4-');
+  const isPending = shift.employeeId === 'aux-1' || shift.areaId.endsWith('-2') || shift.areaId.endsWith('-4');
   attendance.push({
     id: `att-${shift.id}`,
     shiftId: shift.id,
@@ -241,12 +243,29 @@ const tickets: Ticket[] = [
 
 // ── CRM ───────────────────────────────────────────────────────────────────────
 const leads: Lead[] = [
-  { id: 'l-1', company: 'Inversiones Costa Azul', contact: 'Sr. Mauricio Haro', city: 'Guayaquil', estimatedValue: 48000, stage: 'proforma', ownerId: 'ven-carlos', createdAt: timeWithOffset(6 * 24 * 60), note: 'Proforma enviada · listo para ejecutar secuencia automática', sequenceStep: 0, sequenceLog: [] },
-  { id: 'l-2', company: 'Grupo Farmacéutico Andina', contact: 'Dra. Cecilia Robles', city: 'Quito', estimatedValue: 72000, stage: 'negociacion', ownerId: 'ven-andrea', createdAt: timeWithOffset(12 * 24 * 60), note: 'Negociando alcance de turnos nocturnos', sequenceStep: 0, sequenceLog: [] },
-  { id: 'l-3', company: 'Terminal Marítima del Pacífico', contact: 'Ing. Pablo Moncayo', city: 'Manta', estimatedValue: 95000, stage: 'contactado', ownerId: 'ven-luis', createdAt: timeWithOffset(3 * 24 * 60), note: 'Reunión inicial realizada', sequenceStep: 0, sequenceLog: [] },
-  { id: 'l-4', company: 'Colegio San Francisco', contact: 'Sra. Norma Figueroa', city: 'Machala', estimatedValue: 26000, stage: 'prospecto', ownerId: 'ven-carlos', createdAt: timeWithOffset(2 * 24 * 60), note: 'Contacto frío pendiente de calificación', sequenceStep: 0, sequenceLog: [] },
-  { id: 'l-5', company: 'Hotel Playa Blanca', contact: 'Sr. Alfredo Bravo', city: 'Portoviejo', estimatedValue: 38000, stage: 'proforma', ownerId: 'ven-andrea', createdAt: timeWithOffset(9 * 24 * 60), note: 'Interesado en contrato anual', sequenceStep: 0, sequenceLog: [] },
-  { id: 'l-6', company: 'Constructora del Sur', contact: 'Sra. Irene Palacios', city: 'Guayaquil', estimatedValue: 54000, stage: 'ganado', ownerId: 'ven-luis', createdAt: timeWithOffset(60 * 24 * 60), note: 'Convertido a contrato activo', sequenceStep: 4, sequenceLog: [], contractId: 'ct-machala' },
+  { id: 'l-1', company: 'Inversiones Costa Azul', contact: 'Sr. Mauricio Haro', city: 'Guayaquil', estimatedValue: 48000, monthlyValue: 4000, origin: 'Referido', nextAction: 'Enviar proforma revisada', phone: '0981122001', stage: 'proforma', ownerId: 'ven-carlos', createdAt: timeWithOffset(6 * 24 * 60), note: 'Proforma enviada · listo para ejecutar secuencia automática', sequenceStep: 0, sequenceLog: [] },
+  { id: 'l-2', company: 'Grupo Farmacéutico Andina', contact: 'Dra. Cecilia Robles', city: 'Quito', estimatedValue: 72000, monthlyValue: 6000, origin: 'Web', nextAction: 'Negociar turnos nocturnos', phone: '0981122002', stage: 'negociacion', ownerId: 'ven-andrea', createdAt: timeWithOffset(12 * 24 * 60), note: 'Negociando alcance de turnos nocturnos', sequenceStep: 0, sequenceLog: [] },
+  { id: 'l-3', company: 'Terminal Marítima del Pacífico', contact: 'Ing. Pablo Moncayo', city: 'Manta', estimatedValue: 95000, monthlyValue: 7917, origin: 'Llamada', nextAction: 'Enviar visita técnica', phone: '0981122003', stage: 'contactado', ownerId: 'ven-luis', createdAt: timeWithOffset(3 * 24 * 60), note: 'Reunión inicial realizada', sequenceStep: 0, sequenceLog: [] },
+  { id: 'l-4', company: 'Colegio San Francisco', contact: 'Sra. Norma Figueroa', city: 'Machala', estimatedValue: 26000, monthlyValue: 2167, origin: 'WhatsApp', nextAction: 'Calificar presupuesto', phone: '0981122004', stage: 'prospecto', ownerId: 'ven-carlos', createdAt: timeWithOffset(2 * 24 * 60), note: 'Contacto frío pendiente de calificación', sequenceStep: 0, sequenceLog: [] },
+  { id: 'l-5', company: 'Hotel Playa Blanca', contact: 'Sr. Alfredo Bravo', city: 'Portoviejo', estimatedValue: 38000, monthlyValue: 3167, origin: 'Web', nextAction: 'Confirmar frecuencia de servicios', phone: '0981122005', stage: 'proforma', ownerId: 'ven-andrea', createdAt: timeWithOffset(9 * 24 * 60), note: 'Interesado en contrato anual', sequenceStep: 0, sequenceLog: [] },
+  { id: 'l-6', company: 'Constructora del Sur', contact: 'Sra. Irene Palacios', city: 'Guayaquil', estimatedValue: 54000, monthlyValue: 4500, origin: 'Referido', nextAction: 'Contrato activo · seguimiento mensual', phone: '0981122006', stage: 'ganado', ownerId: 'ven-luis', createdAt: timeWithOffset(60 * 24 * 60), note: 'Convertido a contrato activo', sequenceStep: 4, sequenceLog: [], contractId: 'ct-machala' },
+];
+
+// ── Documentos y anexos contractuales ─────────────────────────────────────────
+const documents: ContractDocument[] = [
+  { id: 'doc-claro-1', contractId: 'ct-claro', name: 'Contrato_Marco_Claro_2025.pdf', type: 'Contrato Marco', sizeKb: 842, uploadedAt: timeWithOffset(60 * 24 * 60 + 120), uploadedBy: 'Fernanda Rojas', summary: 'Contrato marco de servicios de limpieza integral para Edificio Claro. Incluye alcance general, jornada de lunes a viernes, responsabilidades de ambas partes y vigencia de 24 meses.' },
+  { id: 'doc-claro-2', contractId: 'ct-claro', name: 'Anexo_Areas_y_Frecuencias_Claro.pdf', type: 'Anexo de Áreas y Frecuencias', sizeKb: 318, uploadedAt: timeWithOffset(45 * 24 * 60), uploadedBy: 'Patricia Zamora', summary: 'Detalle de las 5 áreas contratadas (recepción, oficinas, cafetería, salas de reunión y área técnica) con frecuencias diarias, semanales y mensuales por piso.' },
+  { id: 'doc-hosp-1', contractId: 'ct-hospital', name: 'Poliza_Cumplimiento_Hospital.pdf', type: 'Póliza de Cumplimiento', sizeKb: 1264, uploadedAt: timeWithOffset(30 * 24 * 60), uploadedBy: 'Fernanda Rojas', summary: 'Póliza de cumplimiento contractual del Hospital Metropolitano del Valle, con cobertura por incumplimiento de obligaciones de higiene y desinfección.' },
+  { id: 'doc-hosp-2', contractId: 'ct-hospital', name: 'Adenda_Turnos_Nocturnos.pdf', type: 'Adenda', sizeKb: 276, uploadedAt: timeWithOffset(8 * 24 * 60), uploadedBy: 'Diego Armijos', summary: 'Adenda que incorpora turnos nocturnos de desinfección terminal en quirófanos y emergencias, con nuevo anexo de frecuencias y sobrecosto mensual acordado.' },
+  { id: 'doc-manta-1', contractId: 'ct-pacifico', name: 'Contrato_Marco_Pacifico.pdf', type: 'Contrato Marco', sizeKb: 694, uploadedAt: timeWithOffset(20 * 24 * 60), uploadedBy: 'Fernanda Rojas', summary: 'Contrato marco de limpieza industrial para Planta Industrial Manta, con protocolos específicos para nave de producción y bodega fría.' },
+];
+
+const quotes: ProformaQuote[] = [
+  {
+    id: 'pf-seed-1', code: 'PF-2026-101', leadId: 'l-1', createdAt: timeWithOffset(6 * 24 * 60),
+    areaM2: 1400, auxiliaries: 4, frequency: 'diaria', supplies: ['Desinfectante', 'Papel higiénico', 'Jabón dispenser'],
+    serviceMonthly: 26180, personnelMonthly: 3696, suppliesMonthly: 4862, subtotal: 34738, iva: 4169, total: 38907, status: 'enviada',
+  },
 ];
 
 // ── Compras / bodega ──────────────────────────────────────────────────────────
@@ -289,5 +308,5 @@ const financialDocs: FinancialDoc[] = [
 ];
 
 export const initialState: DemoState = {
-  clients, contracts, sites, employees, shifts, attendance, checklistTasks, tickets, leads, quoteComparisons, stockItems, financialDocs,
+  clients, contracts, sites, employees, shifts, attendance, checklistTasks, tickets, leads, quotes, documents, quoteComparisons, stockItems, financialDocs,
 };

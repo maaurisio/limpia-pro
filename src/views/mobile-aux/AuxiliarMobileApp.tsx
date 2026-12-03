@@ -32,14 +32,14 @@ export function AuxiliarMobileApp() {
   };
 
   const NavButton = ({ id, icon: Icon, label }: { id: Tab; icon: typeof Home; label: string }) => (
-    <button type="button" onClick={() => setTab(id)} className={`flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-medium transition ${tab === id ? 'text-teal-700' : 'text-slate-400'}`}>
+    <button type="button" onClick={() => setTab(id)} className={`flex flex-1 flex-col items-center gap-1 border-t-2 py-2 text-[10px] font-semibold transition ${tab === id ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-700'}`}>
       <Icon size={19} strokeWidth={tab === id ? 2.4 : 1.8} /> {label}
     </button>
   );
 
   return (
-    <div className="flex min-h-full flex-col bg-slate-50">
-      <div className="bg-gradient-to-br from-teal-700 to-teal-500 px-5 pb-6 pt-5 text-white">
+    <div className="flex h-full flex-col overflow-hidden bg-slate-50">
+      <header className="shrink-0 bg-gradient-to-br from-teal-700 to-teal-500 px-5 pb-5 pt-4 text-white">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[11px] text-teal-100">{formatDate(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -48,9 +48,9 @@ export function AuxiliarMobileApp() {
           </div>
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/20 text-sm font-bold">{employee.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}</span>
         </div>
-      </div>
+      </header>
 
-      <div className="flex-1 space-y-4 px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 pb-8">
         {saved && <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">✓ Cambio guardado y compartido con el supervisor.</div>}
 
         {tab === 'inicio' && (
@@ -58,7 +58,7 @@ export function AuxiliarMobileApp() {
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Mi turno de hoy</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mi turno de hoy</p>
                   <p className="mt-1 text-sm font-semibold text-slate-900">{site?.name}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} /> {site?.address}</p>
                   <p className="mt-1 text-xs text-slate-500">{site?.areas.find((a) => a.id === shift?.areaId)?.name ?? 'Área general'} · {shift?.start}–{shift?.end}</p>
@@ -66,8 +66,8 @@ export function AuxiliarMobileApp() {
                 <StatusBadge status={att?.status === 'completa' ? 'completa' : att?.clockIn ? 'en_curso' : 'pendiente'} label={att ? attendanceLabel(att) : 'Sin marcación'} />
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-center">
-                <div><p className="text-[10px] uppercase text-slate-400">Entrada</p><p className="mt-0.5 text-sm font-semibold tabular-nums">{formatTime(att?.clockIn)}</p></div>
-                <div><p className="text-[10px] uppercase text-slate-400">Salida</p><p className="mt-0.5 text-sm font-semibold tabular-nums">{formatTime(att?.clockOut)}</p></div>
+                <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Entrada</p><p className="mt-0.5 text-sm font-semibold tabular-nums">{formatTime(att?.clockIn)}</p></div>
+                <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Salida</p><p className="mt-0.5 text-sm font-semibold tabular-nums">{formatTime(att?.clockOut)}</p></div>
               </div>
               <div className="mt-4 flex gap-2">
                 <button type="button" disabled={!!att?.clockIn} onClick={() => clockIn(employee.id)} className="flex-1 rounded-xl bg-teal-600 py-3 text-sm font-semibold text-white shadow-sm transition enabled:hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400">
@@ -173,12 +173,12 @@ export function AuxiliarMobileApp() {
         )}
       </div>
 
-      <div className="sticky bottom-0 flex border-t border-slate-200 bg-white/95 px-2 backdrop-blur">
+      <nav className="flex shrink-0 border-t border-slate-200 bg-white px-2 pb-1 pt-1">
         <NavButton id="inicio" icon={Home} label="Inicio" />
         <NavButton id="checklist" icon={ClipboardCheck} label="Checklist" />
         <NavButton id="novedades" icon={MessageSquareWarning} label="Novedades" />
         <NavButton id="perfil" icon={UserRound} label="Perfil" />
-      </div>
+      </nav>
     </div>
   );
 }

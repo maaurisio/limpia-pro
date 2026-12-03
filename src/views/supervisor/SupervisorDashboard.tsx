@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, ClipboardCheck, MessageSquareWarning, ShieldCheck, UsersRound, XCircle } from 'lucide-react';
+import { Building2, CheckCircle2, ClipboardCheck, MessageSquareWarning, ShieldCheck, UsersRound, XCircle } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { EmptyState, Panel, PhotoThumb, ProgressBar, SectionTitle, Select, StatusBadge } from '../../components/shared/ui';
+import { EmptyState, FilterBar, FilterSelect, Panel, PhotoThumb, ProgressBar, SectionTitle, StatusBadge } from '../../components/shared/ui';
 import { attendanceLabel, formatTime, localDate, num } from '../../lib/utils';
 
 export function SupervisorDashboard() {
@@ -28,9 +28,11 @@ export function SupervisorDashboard() {
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="Panel del Supervisor" subtitle="Equipo en turno, excepciones y revisión de checklists" action={
-        <Select value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.name }))} />
-      } />
+      <SectionTitle title="Panel del Supervisor" subtitle="Equipo en turno, excepciones y revisión de checklists" />
+
+      <FilterBar>
+        <FilterSelect label="Sede" icon={Building2} value={siteId} onChange={setSiteId} options={sites.map((s) => ({ value: s.id, label: s.name }))} />
+      </FilterBar>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Equipo en turno" value={`${num(present.length)}/${num(todayAtt.length)}`} icon={UsersRound} tone="teal" hint={siteById(siteId)?.name ?? ''} />

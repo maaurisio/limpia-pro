@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck2, ClipboardList, DollarSign, Ticket as TicketIcon, TrendingUp } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck2, ClipboardList, DollarSign, FileText, LayoutGrid, MapPin, Ticket as TicketIcon, TrendingUp } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { KpiCard } from '../../components/shared/KpiCard';
-import { Panel, ProgressBar, SectionTitle, Select, StatusBadge } from '../../components/shared/ui';
-import { attendanceLabel, elapsed, formatDate, formatTime, localDate, money, num } from '../../lib/utils';
+import { FilterActions, FilterBar, FilterSelect, Panel, SectionTitle, StatusBadge } from '../../components/shared/ui';
+import { DonutChart, HBarChart, VBarChart } from '../../components/charts/SvgCharts';
+import { addDays, attendanceLabel, elapsed, formatDate, formatTime, localDate, money, num, startOfWeek } from '../../lib/utils';
 
 export function ExecutiveDashboard() {
   const { clients, contracts, sites, shifts, attendance, tickets, leads, stockItems, checklistTasks, clientById, siteById, employeeById } = useDemo();
@@ -42,18 +43,54 @@ export function ExecutiveDashboard() {
   const exceptions = todayAtt.filter((a) => a.status === 'incompleta' || a.status === 'justificada');
   const observed = checklistTasks.filter((t) => visibleSiteIds.includes(t.siteId) && (t.status === 'observada' || t.status === 'realizada' || t.status === 'corregida'));
 
-  const bySite = visibleSiteIds.map((id) => {
-    const site = siteById(id)!;
-    const total = shifts.filter((s) => s.date === localDate() && s.siteId === id).length;
-    const done = attendance.filter((a) => a.date === localDate() && a.siteId === id && a.clockIn).length;
-    return { site, total, done, pct: total ? Math.round((done / total) * 100) : 0 };
-  });
-
   const activity = [
     ...tickets.slice(0, 3).map((t) => ({ at: t.log.at(-1)?.at ?? t.createdAt, text: `${t.code} · ${t.status === 'cerrado' ? 'Cerrado' : 'Novedad registrada'}`, icon: TicketIcon })),
     ...checklistTasks.filter((t) => t.updatedAt).slice(0, 3).map((t) => ({ at: t.updatedAt!, text: `Checklist ${t.status}: ${t.title}`, icon: ClipboardList })),
     ...attendance.filter((a) => a.clockIn).slice(-3).map((a) => ({ at: a.clockIn!, text: `Marcación de ${employeeById(a.employeeId)?.name ?? 'auxiliar'} · ${attendanceLabel(a)}`, icon: CalendarCheck2 })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 6);
+
+  // Gráfico 1 · Cumplimiento de checklists y asistencia por ciudad
+  const cityRows = (['Guayaquil', 'Quito', 'Manta'] as const).map((name) => {
+    const citySites = sites.filter((s) => s.city === name && visibleSiteIds.includes(s.id));
+    const tasks = checklistTasks.filter((t) => citySites.some((s) => s.id === t.siteId));
+    const doneTasks = tasks.filter((t) => ['aprobada', 'realizada', 'corregida'].includes(t.status)).length;
+    const cityShifts = shifts.filter((s) => s.date === localDate() && citySites.some((c) => c.id === s.siteId));
+    const cityMarked = attendance.filter((a) => a.date === localDate() && citySites.some((c) => c.id === a.siteId) && a.clockIn).length;
+    return {
+      label: name,
+      sub: `${num(citySites.length)} sede(s) · ${num(tasks.length)} checklists`,
+      values: [
+        { label: 'Checklists', value: tasks.length ? Math.round((doneTasks / tasks.length) * 100) : 0, color: 'fill-teal-500' },
+        { label: 'Asistencia', value: cityShifts.length ? Math.round((cityMarked / cityShifts.length) * 100) : 0, color: 'fill-emerald-500' },
+      ],
+    };
+  });
+
+  // Gráfico 2 · Estados de tickets y SLA promedio
+  const scopedTickets = tickets.filter((t) => visibleSiteIds.includes(t.siteId));
+  const ticketSegments = [
+    { label: 'Cerrados', value: scopedTickets.filter((t) => t.status === 'cerrado').length, color: 'stroke-emerald-500' },
+    { label: 'En proceso', value: scopedTickets.filter((t) => t.status === 'asignado' || t.status === 'resuelto').length, color: 'stroke-blue-500' },
+    { label: 'Pendientes', value: scopedTickets.filter((t) => t.status === 'abierto').length, color: 'stroke-amber-500' },
+  ];
+  const slaSamples = scopedTickets.filter((t) => t.closedAt).map((t) => (new Date(t.closedAt!).getTime() - new Date(t.createdAt).getTime()) / 3_600_000);
+  const slaHours = slaSamples.length ? Math.round(slaSamples.reduce((a, b) => a + b, 0) / slaSamples.length) : 0;
+
+  // Gráfico 3 · Asistencia semanal vs. turnos programados
+  const weekStart = startOfWeek();
+  const weekGroups = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(weekStart, i);
+    const label = new Intl.DateTimeFormat('es-EC', { weekday: 'short' }).format(new Date(`${date}T12:00:00`)).replace('.', '');
+    const programmed = shifts.filter((s) => s.date === date && visibleSiteIds.includes(s.siteId)).length;
+    const attended = attendance.filter((a) => a.date === date && visibleSiteIds.includes(a.siteId) && a.clockIn).length;
+    return { label, values: [
+      { label: 'Turnos programados', value: programmed, color: 'fill-blue-500' },
+      { label: 'Asistencia registrada', value: attended, color: 'fill-emerald-500' },
+    ] };
+  });
+
+  const filtersActive = city !== 'todas' || siteId !== 'todos' || contractId !== 'todos' || branch !== 'ninguna';
+  const clearFilters = () => { setCity('todas'); setSiteId('todos'); setContractId('todos'); setBranch('ninguna'); };
 
   return (
     <div className="space-y-6">
@@ -63,20 +100,13 @@ export function ExecutiveDashboard() {
         action={<span className="rounded-lg bg-white px-3 py-2 text-xs text-slate-500 shadow-sm ring-1 ring-slate-200">Corte: {formatDate(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>}
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <label className="text-xs font-medium text-slate-500">Ciudad
-          <Select className="ml-2 mt-1" value={city} onChange={(v) => { setCity(v); setSiteId('todos'); setBranch('ninguna'); }} options={[{ value: 'todas', label: 'Todas' }, ...cities.map((c) => ({ value: c, label: c }))]} />
-        </label>
-        <label className="text-xs font-medium text-slate-500">Sede
-          <Select className="ml-2 mt-1" value={siteId} onChange={(v) => { setSiteId(v); setBranch('ninguna'); }} options={[{ value: 'todos', label: 'Todas' }, ...sitesFiltered.map((s) => ({ value: s.id, label: s.name }))]} />
-        </label>
-        <label className="text-xs font-medium text-slate-500">Contrato
-          <Select className="ml-2 mt-1" value={contractId} onChange={setContractId} options={[{ value: 'todos', label: 'Todos' }, ...contracts.map((c) => ({ value: c.id, label: `${clientById(c.clientId)?.name ?? c.id} · ${c.years} años` }))]} />
-        </label>
-        <label className="text-xs font-medium text-slate-500">Área
-          <Select className="ml-2 mt-1" value={branch} onChange={setBranch} options={[{ value: 'ninguna', label: 'Todas' }, ...areaOptions.map((a) => ({ value: a.id, label: a.label }))]} />
-        </label>
-      </div>
+      <FilterBar>
+        <FilterSelect label="Ciudad" icon={MapPin} value={city} onChange={(v) => { setCity(v); setSiteId('todos'); setBranch('ninguna'); }} options={[{ value: 'todas', label: 'Todas las ciudades' }, ...cities.map((c) => ({ value: c, label: c }))]} />
+        <FilterSelect label="Sede" icon={Building2} value={siteId} onChange={(v) => { setSiteId(v); setBranch('ninguna'); }} options={[{ value: 'todos', label: 'Todas las sedes' }, ...sitesFiltered.map((s) => ({ value: s.id, label: s.name }))]} />
+        <FilterSelect label="Contrato" icon={FileText} value={contractId} onChange={setContractId} options={[{ value: 'todos', label: 'Todos los contratos' }, ...contracts.map((c) => ({ value: c.id, label: `${clientById(c.clientId)?.name ?? c.id} · ${c.years} años` }))]} />
+        <FilterSelect label="Área" icon={LayoutGrid} value={branch} onChange={setBranch} options={[{ value: 'ninguna', label: 'Todas las áreas' }, ...areaOptions.map((a) => ({ value: a.id, label: a.label }))]} />
+        <FilterActions active={filtersActive} count={visibleSiteIds.length} label="sedes en vista" onClear={clearFilters} />
+      </FilterBar>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="Contratos activos" value={num(contractsFiltered.filter((c) => c.status === 'activo').length)} icon={Building2} tone="teal" hint={`${num(clients.length)} clientes en cartera`} />
@@ -86,24 +116,18 @@ export function ExecutiveDashboard() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <Panel title="Cobertura de turnos por sede" subtitle="Marcaciones registradas vs. turnos programados hoy" className="xl:col-span-2">
-          <div className="space-y-4">
-            {bySite.length === 0 && <p className="text-sm text-slate-500">No hay sedes para los filtros seleccionados.</p>}
-            {bySite.map(({ site, total, done, pct }) => (
-              <div key={site.id}>
-                <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-slate-800">{site.name}</span>
-                    <span className="text-xs text-slate-400">{site.city}</span>
-                  </div>
-                  <span className="text-xs text-slate-500 tabular-nums">{done}/{total} · <span className="font-semibold text-teal-700">{pct}%</span></span>
-                </div>
-                <ProgressBar value={pct} tone={pct >= 90 ? 'bg-emerald-500' : pct >= 60 ? 'bg-teal-500' : 'bg-amber-500'} />
-              </div>
-            ))}
-          </div>
+        <Panel title="Cumplimiento de checklists y asistencia" subtitle="Por sede / ciudad · corte de hoy" className="xl:col-span-2">
+          <HBarChart rows={cityRows} max={100} detail="Compare el porcentaje de checklists completados frente a la asistencia marcada en cada ciudad." />
         </Panel>
+        <Panel title="Estado de tickets de novedades" subtitle="Distribución y tiempo promedio de resolución">
+          <DonutChart segments={ticketSegments} centerValue={`${num(slaHours)} h`} centerLabel="SLA promedio" detail={`${num(scopedTickets.length)} novedades en la vista seleccionada · SLA calculado desde la apertura hasta el cierre.`} />
+        </Panel>
+      </div>
 
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Panel title="Asistencia semanal vs. turnos programados" subtitle="Lunes a domingo · sedes visibles" className="xl:col-span-2">
+          <VBarChart groups={weekGroups} detail="Barras azules: turnos programados. Barras verdes: marcaciones de entrada registradas." />
+        </Panel>
         <Panel title="Alertas de la operación" subtitle="Requieren atención del equipo">
           <div className="space-y-3">
             {lowStock.map((s) => (

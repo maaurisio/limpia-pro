@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, FileCheck2, FileText, Mail, MessageCircle, Play, Sparkles, Zap } from 'lucide-react';
 import { useDemo } from '../../context/DemoContext';
 import { Panel, SectionTitle, Select, StatusBadge } from '../../components/shared/ui';
@@ -12,9 +12,16 @@ const STEPS = [
 ];
 
 export function AutomationTimeline({ compact = false, leadId: fixedLeadId }: { compact?: boolean; leadId?: string }) {
-  const { leads, runSequenceStep, convertLeadToContract } = useDemo();
-  const [selected, setSelected] = useState(fixedLeadId ?? leads.find((l) => l.stage === 'proforma')?.id ?? leads[0]?.id ?? '');
+  const { leads, focusedLeadId, setFocusedLeadId, runSequenceStep, convertLeadToContract } = useDemo();
+  const [selected, setSelected] = useState(fixedLeadId ?? focusedLeadId ?? leads.find((l) => l.stage === 'proforma')?.id ?? leads[0]?.id ?? '');
   const [created, setCreated] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (fixedLeadId) setSelected(fixedLeadId);
+    else if (focusedLeadId && leads.some((l) => l.id === focusedLeadId)) setSelected(focusedLeadId);
+  }, [fixedLeadId, focusedLeadId, leads]);
+
+  const chooseLead = (id: string) => { setSelected(id); setFocusedLeadId(id); setCreated(null); };
   const lead = leads.find((l) => l.id === selected);
 
   const runAll = () => {
@@ -34,7 +41,7 @@ export function AutomationTimeline({ compact = false, leadId: fixedLeadId }: { c
       {!compact && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3">
           <span className="text-xs font-medium text-slate-500">Prospecto</span>
-          <Select value={selected} onChange={(v) => { setSelected(v); setCreated(null); }} options={leads.map((l) => ({ value: l.id, label: `${l.company} · ${l.stage}` }))} />
+          <Select value={selected} onChange={chooseLead} options={leads.map((l) => ({ value: l.id, label: `${l.company} · ${l.stage}` }))} />
           {lead && <span className="text-xs text-slate-500">Valor estimado <strong className="text-slate-800 tabular-nums">{money(lead.estimatedValue, 0)}</strong> · Etapa <StatusBadge status={lead.stage} /></span>}
         </div>
       )}

@@ -24,6 +24,24 @@ export const dateWithOffset = (days = 0) => {
 
 export const timeWithOffset = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 
+export const addDays = (date: string, days: number) => {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+};
+
+/** Inicio de semana (lunes) de la fecha indicada. */
+export const startOfWeek = (date = localDate()) => {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return localDate(d);
+};
+
+export const shiftMonth = (month: string, delta: number) => {
+  const [y, m] = month.split('-').map(Number);
+  return localDate(new Date(y, m - 1 + delta, 1)).slice(0, 7);
+};
+
 export const formatDate = (value?: string, options?: Intl.DateTimeFormatOptions) => {
   if (value === '') return '—';
   const raw = value ?? new Date().toISOString();
